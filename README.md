@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-去中心化桌面即时通讯应用 — Tauri + React 19 + Vite + Redux Toolkit + SQLite。
+去中心化桌面即时通讯应用 — Tauri + React 19 + Vite + TypeScript + Redux Toolkit + SQLite。
 
 **项目矩阵:** [Client](https://github.com/ripplemessenger/RippleMessengerClient) · [Server](https://github.com/ripplemessenger/RippleMessengerServer) · [Site](https://github.com/ripplemessenger/RippleMessengerSite)
 
@@ -20,6 +20,13 @@
 npm install
 npm run tauri dev      # 开发模式
 npm run tauri build    # 生产构建
+```
+
+**常用校验：**
+
+```bash
+npm run typecheck      # TypeScript 类型检查（src + 根配置文件，打包前自动运行）
+npm run lint           # ESLint
 ```
 
 **环境要求:** Node.js, Rust (Tauri), SQLite
@@ -55,17 +62,17 @@ npm run tauri build    # 生产构建
 
 | 模块           | 文件                                                      | 说明                                      |
 | -------------- | --------------------------------------------------------- | ----------------------------------------- |
-| 入口           | `src/main.jsx` → `src/App.jsx`                            | React 挂载 + Redux Provider + 路由        |
-| WebSocket 消息 | `src/store/sagas/MessengerSaga.js`                        | ~1954行，所有 bulletin/私聊/群聊/文件分发 |
-| 用户流程       | `src/store/sagas/UserSaga.js`                             | 登录/登出、联系人、关注                   |
-| Redux State    | `src/store/slices/`                                       | UserSlice / MessengerSlice / CommonSlice  |
-| SQLite schema  | `src/db.js`                                               | 18张表：公告链、握手、消息、文件          |
+| 入口           | `src/main.tsx` → `src/App.tsx`                            | React 挂载 + Redux Provider + 路由        |
+| WebSocket 消息 | `src/store/sagas/MessengerSaga.ts`                        | 聚合层（re-export）；WS 分发在 `messenger.ws.ts`（~1566行），按领域拆分 |
+| 用户流程       | `src/store/sagas/UserSaga.ts`                             | 登录/登出、联系人、关注                   |
+| Redux State    | `src/store/slices/`                                       | UserSlice / MessengerSlice / CommonSlice（`.ts`） |
+| SQLite schema  | `src/db/index.ts`                                         | 18张表：公告链、握手、消息、文件          |
 | Rust 后端      | `src-tauri/src/lib.rs`                                    | 系统托盘、单实例、通知图标闪烁            |
-| 协议常量       | `src/lib/MessengerConst.js`                               | ActionCode / ObjectType 数值枚举          |
-| 消息签名       | `src/lib/MessageGenerator.js`                             | EdDSA 签名 + 消息 JSON 构造               |
-| 消息验证       | `src/lib/MessageSchemaVerifier.js`                        | AJV JSON Schema 校验                      |
-| 多WS管理       | `src/lib/WebsocketUtil.js`                                | 多服务器连接、断线重连                    |
-| 密码学工具     | `src/lib/RippleUtil.js`, `AppUtil.js`, `MessengerUtil.js` | XRPL密钥、SHA512、ECDH                    |
+| 协议常量       | `src/lib/MessengerConst.ts`                               | ActionCode / ObjectType 数值枚举（re-export 共享协议包） |
+| 消息签名       | `src/lib/MessageGenerator.ts`                             | EdDSA 签名 + 消息 JSON 构造               |
+| 消息验证       | `src/lib/MessageSchemaVerifier.ts`                        | AJV JSON Schema 校验（re-export 共享 schema） |
+| 多WS管理       | `src/lib/WebsocketUtil.ts`                                | 多服务器连接、断线重连                    |
+| 密码学工具     | `src/lib/RippleUtil.ts`, `AppUtil.ts`, `MessengerUtil.ts` | XRPL密钥、SHA512、ECDH                    |
 
 ---
 

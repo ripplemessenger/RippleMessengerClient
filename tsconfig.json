@@ -1,0 +1,47 @@
+{
+  // Client is a JavaScript project that is TYPED INCREMENTALLY.
+  //
+  // Status (2026-11-26): every file under src/ is .ts/.tsx (0 .js/.jsx remain)
+  // and `npm run typecheck` gates the build via `prebuild`.
+  //
+  // `strictNullChecks` + `noImplicitAny` + `strictFunctionTypes` + `strictBindCallApply` +
+  // `strictPropertyInitialization` + `noImplicitThis` + `alwaysStrict` +
+  // `noFallthroughCasesInSwitch` + `noUnusedLocals` + `noUnusedParameters` are ON:
+  // null/undefined dereferences, implicit-any parameters, contravariant function-type
+  // mismatches and dead code are the crash/bug classes this migration targets. The
+  // remaining `strict` flag (useUnknownInCatchVariables) is now on: catch clauses are `unknown`, handled via getErrorMessage/getErrorStack helpers from lib/AppUtil.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+
+    "strict": false,
+    "strictNullChecks": true,
+    "noImplicitAny": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "strictPropertyInitialization": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "useUnknownInCatchVariables": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+
+    // Provides `import.meta.env` for src/lib/Logger.js
+    "types": ["vite/client"]
+  },
+  "include": ["src"]
+}

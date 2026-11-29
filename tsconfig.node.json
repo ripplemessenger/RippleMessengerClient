@@ -1,0 +1,22 @@
+{
+  // Root-level node-side config files (vite/eslint/tailwind). Kept separate
+  // from tsconfig.json on purpose: the app project must NOT see node globals
+  // (process, Buffer) — its DOM types and eslint/plugin resolution are handled
+  // by tsconfig.json — while these files must see `process` and node modules.
+  // `npm run typecheck` runs both programs.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["node"]
+  },
+  "include": ["vite.config.ts", "tailwind.config.ts", "eslint.config.ts"]
+}

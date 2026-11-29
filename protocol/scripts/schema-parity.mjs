@@ -4,11 +4,14 @@
  *
  * The reference is a FROZEN SNAPSHOT, not the live server file:
  *   test/fixtures/server-schemas.snapshot.json
+ *   test/fixtures/server-constants.snapshot.json
  *
- * Why a snapshot and not `RippleMessengerServer/msg_schema.js`: that file is now
- * a re-export of this very package, so comparing against it would be circular
- * and would pass even if the schemas were gutted. The snapshot was captured from
- * the original 1049-line implementation before it was replaced.
+ * Why snapshots and not `Server/msg_schema.js` / `Server/msg_const.js`: those
+ * files are now thin re-exports of this very package, so comparing against them
+ * would be circular and would pass even if the package were gutted. It would
+ * also force this package to reach into a sibling project's directory. Both
+ * snapshots were captured from the original implementations before they were
+ * replaced.
  *
  * Compares every schema by deep-equality, plus the constant tables, plus key
  * sets in both directions (no missing / no extra).
@@ -19,34 +22,68 @@
 import { readFileSync } from 'node:fs';
 import * as newPkg from '../src/index.js';
 
-const SNAPSHOT = (() => {
-  const snapshotPath = new URL('../test/fixtures/server-schemas.snapshot.json', import.meta.url);
+function loadFixture(relPath) {
+  const path = new URL(relPath, import.meta.url);
   let raw;
   try {
-    raw = readFileSync(snapshotPath, 'utf8');
+    raw = readFileSync(path, 'utf8');
   } catch (err) {
-    console.error(`FATAL: cannot read snapshot at ${snapshotPath.pathname}`);
+    console.error(`FATAL: cannot read fixture at ${path.pathname}`);
     console.error(`  ${err.message}`);
-    console.error('  Regenerate it from the original server msg_schema.js if it was lost.');
+    console.error('  Regenerate it from the original server implementation if it was lost.');
     process.exit(2);
   }
   try {
     return JSON.parse(raw);
   } catch (err) {
-    console.error(`FATAL: snapshot is not valid JSON (${snapshotPath.pathname})`);
+    console.error(`FATAL: fixture is not valid JSON (${path.pathname})`);
     console.error(`  ${err.message}`);
     process.exit(2);
   }
-})();
+}
 
-// Constant tables are still read live from the server file: it is a re-export
-// of this package today, but msg_const.js existed independently and the values
-// are pinned by test/fixtures too. Keep the live read for a cheap sanity check.
-let oldConst = {};
-try {
-  oldConst = await import('../../../RippleMessengerServer/msg_const.js');
-} catch {
-  oldConst = {};
+const SNAPSHOT = loadFixture('../test/fixtures/server-schemas.snapshot.json');
+const CONST_SNAPSHOT = loadFixture('../test/fixtures/server-constants.snapshot.json');
+
+/**
+ * Intentional deviations between the original server constants and this package.
+ *
+ * The constants snapshot is frozen from the pre-refactor server file, so it
+ * cannot simply be regenerated — instead every deliberate protocol change is
+ * recorded here. A change that is NOT listed fails the test, and a listed value
+ * that no longer matches what the package declares also fails, so the list
+ * cannot rot silently.
+ *
+ * `null` means "this key must be absent".
+ */
+const KNOWN_CONST_DELTAS = {
+  ActionCode: {
+    // 406: leaderboard / address-list request, implemented after the refactor
+    BulletinAddressListRequest: 406,
+    // 407: media feed, added with the video-feed feature
+    MediaBulletinRequest: 407,
+    // 500: FriendRequest was never implemented; emitting it failed schema
+    // validation and dropped the connection, so it was removed on purpose
+    FriendRequest: null,
+  },
+};
+
+/** Apply the recorded deltas to a snapshot table and return the expected map. */
+function expectedConstants() {
+  const expected = {};
+  for (const [key, value] of Object.entries(CONST_SNAPSHOT)) {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const table = { ...value };
+      for (const [k, v] of Object.entries(KNOWN_CONST_DELTAS[key] ?? {})) {
+        if (v === null) delete table[k];
+        else table[k] = v;
+      }
+      expected[key] = table;
+    } else {
+      expected[key] = value;
+    }
+  }
+  return expected;
 }
 
 let pass = 0;
@@ -90,23 +127,19 @@ for (const name of snapshotNames) {
   console.log(`  ${ok ? '✓' : '✗'} ${name}`);
 }
 
-// ── 2. Constants must match (live server re-export, if reachable) ──────────
+// ── 2. Constants must match the frozen server snapshot (+ recorded deltas) ──
 console.log('\n=== Constants ===\n');
 
-const constTables = ['ActionCode', 'ObjectType', 'FileRequestType', 'MessageObjectType', 'MessageCode'];
-const constScalars = ['Epoch', 'GenesisAddress', 'GenesisHash'];
-
-if (Object.keys(oldConst).length === 0) {
-  console.log('  (server msg_const.js not reachable — skipping live comparison)');
-} else {
-  for (const table of constTables) {
-    const ok = check(`const.${table}`, oldConst[table], newPkg[table]);
-    console.log(`  ${ok ? '✓' : '✗'} ${table}`);
-  }
-  for (const scalar of constScalars) {
-    const ok = check(`const.${scalar}`, oldConst[scalar], newPkg[scalar]);
-    console.log(`  ${ok ? '✓' : '✗'} ${scalar}`);
-  }
+const constExpected = expectedConstants();
+const constKeys = Object.keys(constExpected);
+if (constKeys.length === 0) {
+  fail++;
+  failures.push({ label: 'constants snapshot is empty' });
+  console.log('  ✗ constants snapshot is empty');
+}
+for (const key of constKeys) {
+  const ok = check(`const.${key}`, constExpected[key], newPkg[key]);
+  console.log(`  ${ok ? '✓' : '✗'} ${key}`);
 }
 
 // ── 3. No extra schemas invented by the package ────────────────────────────

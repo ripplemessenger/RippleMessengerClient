@@ -27,7 +27,9 @@ export interface SignedEnvelope {
 
 export interface DeclareMessage extends SignedEnvelope {
   Action: 100;
+  /** @deprecated use SiteURL; both are accepted by the wire schema. */
   URL?: string;
+  SiteURL?: string;
 }
 
 // ── File ────────────────────────────────────────────────────────────────────

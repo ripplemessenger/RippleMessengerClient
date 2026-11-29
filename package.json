@@ -11,11 +11,13 @@
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
     "format": "prettier --write src/",
-    "format:check": "prettier --check src/"
+    "format:check": "prettier --check src/",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "prebuild": "npm run typecheck"
   },
   "dependencies": {
-    "@ripplemessenger/protocol": "file:./protocol",
     "@reduxjs/toolkit": "^2.8.2",
+    "@ripplemessenger/protocol": "file:./protocol",
     "@tanstack/react-table": "^8.21.3",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.3.2",
@@ -50,14 +52,18 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
+    "@types/node": "^26.6.11",
     "@vitejs/plugin-react": "^4.6.0",
     "autoprefixer": "^10.4.21",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-unused-imports": "^4.4.1",
+    "jiti": "^2.7.0",
     "postcss": "^8.5.6",
     "prettier": "^3.9.4",
     "tailwindcss": "^3.4.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^7.0.4"
   }
 }

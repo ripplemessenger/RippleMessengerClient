@@ -1,0 +1,68 @@
+{
+  "ActionCode": {
+    "Declare": 100,
+    "AvatarRequest": 200,
+    "FileRequest": 300,
+    "BulletinRequest": 400,
+    "BulletinSubscribe": 401,
+    "RandomBulletinRequest": 402,
+    "ServerAddressRequest": 403,
+    "ReplyBulletinRequest": 404,
+    "TagBulletinRequest": 405,
+    "FriendRequest": 500,
+    "PrivateMessageSync": 501,
+    "GroupSync": 600,
+    "GroupMessageSync": 601,
+    "ServerNotify": 800,
+    "ServerNotifyAckReq": 801,
+    "ClientAck": 810
+  },
+  "ObjectType": {
+    "Nothing": 100,
+    "ECDH": 101,
+    "Avatar": 200,
+    "AvatarList": 201,
+    "Bulletin": 400,
+    "ServerAddressList": 403,
+    "ReplyBulletinList": 404,
+    "TagBulletinList": 405,
+    "RandomBulletinList": 406,
+    "PrivateMessage": 500,
+    "GroupCreate": 600,
+    "GroupDelete": 601,
+    "GroupList": 602,
+    "GroupMessage": 603,
+    "GroupMessageList": 604
+  },
+  "FileRequestType": {
+    "Avatar": 100,
+    "File": 101,
+    "PrivateChatFile": 102,
+    "GroupChatFile": 103
+  },
+  "MessageObjectType": {
+    "NotObject": 100,
+    "Bulletin": 101,
+    "PrivateChatFile": 102,
+    "GroupChatFile": 103
+  },
+  "MessageCode": {
+    "JsonSchemaInvalid": 701,
+    "SignatureInvalid": 702,
+    "TimestampInvalid": 703,
+    "AddressMismatch": 704,
+    "KickedByNewConn": 710,
+    "ServerShutdown": 711,
+    "SyncComplete": 712,
+    "NotAllowed": 713,
+    "BulletinCached": 720,
+    "PrivateMsgCached": 721,
+    "HandshakeCached": 723,
+    "FileChunkReceived": 730,
+    "FileTransferComplete": 731,
+    "FileTransferFailed": 732
+  },
+  "Epoch": 1320981071000,
+  "GenesisAddress": "rBTC99bat6K8LAMWoxSvBxWw3HtVpSQLAV",
+  "GenesisHash": "44F8764BCACFF5424D4044B784549A1B"
+}
