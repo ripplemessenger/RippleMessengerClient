@@ -1,6 +1,7 @@
 import { useState, memo, type ChangeEvent, type KeyboardEvent } from 'react'
 import { IoAttachOutline, IoSendOutline } from 'react-icons/io5'
 import { useTranslation } from 'react-i18next'
+import { useImagePasteAsFile } from '../../hooks/useImagePasteAsFile'
 
 /**
  * Chat input bar with textarea, attach button, and send button.
@@ -13,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 const ChatInput = ({ disabled = false, onSend, onAttach }: { disabled?: boolean; onSend: (message: string) => void; onAttach?: () => void }) => {
   const { t } = useTranslation()
   const [message, setMessage] = useState('')
+  const handleImagePaste = useImagePasteAsFile('chat')
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -34,6 +36,7 @@ const ChatInput = ({ disabled = false, onSend, onAttach }: { disabled?: boolean;
         rows={3}
         onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setMessage(e.target.value)}
         onKeyDown={handleKeyDown}
+        onPaste={handleImagePaste}
         autoFocus
         className="p-3 w-full border rounded-lg shadow-sm appearance-none input-color input-hover resize-none"
         placeholder={t('ui.type_message')}

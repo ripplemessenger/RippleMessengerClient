@@ -75,7 +75,7 @@ export const BulletinTagAdd = createAction<{ tag_list?: string[] }>('BulletinTag
 export const BulletinTagDel = createAction<{ Tag?: string }>('BulletinTagDel')
 export const BulletinQuoteAdd = createAction<{ Address: string; Hash: string; Sequence: number }>('BulletinQuoteAdd')
 export const BulletinQuoteDel = createAction<{ Hash?: string }>('BulletinQuoteDel')
-export const BulletinFileAdd = createAction<{ file_path?: string }>('BulletinFileAdd')
+export const BulletinFileAdd = createAction<{ file_path?: string; paste_staging?: boolean }>('BulletinFileAdd')
 export const BulletinFileDel = createAction<{ Hash?: string }>('BulletinFileDel')
 export const BulletinReply = createAction<{ Address: string; Hash: string; Sequence: number }>('BulletinReply')
 export const BulletinQuote = createAction<{ Address: string; Hash: string; Sequence: number }>('BulletinQuote')
@@ -98,7 +98,7 @@ export const LoadCurrentSession = createAction<{
 export const LoadOlderMessages = createAction('LoadOlderMessages')
 
 // ==================== File Send ====================
-export const SendFile = createAction<{ file_path?: string }>('SendFile')
+export const SendFile = createAction<{ file_path?: string; paste_staging?: boolean }>('SendFile')
 
 // ==================== Chat ====================
 export const SendContent = createAction<{ content?: string | Record<string, unknown> }>('SendContent')

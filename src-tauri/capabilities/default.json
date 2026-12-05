@@ -16,6 +16,7 @@
     "fs:allow-app-write-recursive",
     "fs:allow-resource-write-recursive",
     "fs:allow-resource-read-recursive",
+    "clipboard-manager:allow-read-image",
     {
       "identifier": "fs:scope",
       "allow": [

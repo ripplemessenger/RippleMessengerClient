@@ -13,6 +13,12 @@ export default defineConfig(async () => ({
     assetsDir: '',
     manifest: true,
     rollupOptions: {
+      // MPA: the region-selection overlay is a second, React-free entry (feature 1).
+      // `base: './'` keeps their asset URLs relative.
+      input: {
+        main: 'index.html',
+        overlay: 'overlay.html'
+      },
       output: {
         entryFileNames: '[name].js',
         chunkFileNames: '[name]-[hash].js',

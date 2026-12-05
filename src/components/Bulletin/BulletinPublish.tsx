@@ -16,6 +16,8 @@ import { FLASH_DURATION_MS } from '../../lib/AppConst'
 import { setFlashNoticeMessage } from '../../store/slices/CommonSlice'
 import { setPublishFlag } from '../../store/slices/MessengerSlice'
 import { BulletinFileAdd, BulletinTagAdd, PublishBulletin } from '../../store/sagas/messenger.actions'
+import { useOcrFromClipboard } from '../../hooks/useOcrFromClipboard'
+import { useOutsideTextareaPasteAsFile } from '../../hooks/useOutsideTextareaPasteAsFile'
 
 const BulletinPublish = ({}) => {
   const { t } = useTranslation()
@@ -43,6 +45,45 @@ const BulletinPublish = ({}) => {
       }
     },
     [setTmpBulletin]
+  )
+
+  // Paste image with focus OUTSIDE any text input → attach as file (global listener).
+  useOutsideTextareaPasteAsFile()
+
+  // OCR (content-textarea ctrl+v): recognize clipboard image → insert text at cursor (no selection replacement).
+  const handleOcrApply = useCallback(
+    (text: string) => {
+      const textarea = textareaRef.current
+      const selStart = textarea?.selectionStart ?? tmpBulletin.length
+      // Insert at the cursor; do NOT replace the selection or delete text —
+      // append (insert) the OCR text, keep the rest of the draft.
+      const newValue = tmpBulletin.slice(0, selStart) + text + tmpBulletin.slice(selStart)
+      handleTmpBulletin(newValue)
+      // React re-renders the controlled textarea on the new value; restore focus + cursor after.
+      requestAnimationFrame(() => {
+        const el = textareaRef.current
+        if (!el) return
+        el.focus()
+        const pos = selStart + text.length
+        el.setSelectionRange(pos, pos)
+      })
+    },
+    [tmpBulletin, handleTmpBulletin]
+  )
+
+  const recognizeClipboardImage = useOcrFromClipboard(handleOcrApply)
+
+  // Textarea ctrl+v: image → OCR → insert text at cursor; plain text paste falls through.
+  const handleTextareaPaste = useCallback(
+    (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      const items = event.clipboardData?.items
+      if (!items) return
+      const hasImage = Array.from(items).some((item) => item.kind === 'file' && item.type.startsWith('image/'))
+      if (!hasImage) return // not an image — normal text paste continues
+      event.preventDefault()
+      void recognizeClipboardImage()
+    },
+    [recognizeClipboardImage]
   )
 
   const browseFile = useCallback(async () => {
@@ -130,6 +171,7 @@ const BulletinPublish = ({}) => {
               value={tmpBulletin}
               rows={8}
               onChange={(e) => handleTmpBulletin(e.target.value)}
+              onPaste={handleTextareaPaste}
               className={`w-full p-3 border rounded-lg shadow-sm appearance-none input-color input-hover resize-none`}
               placeholder={t('ui.write_your_bulletin')}
             />

@@ -39,6 +39,26 @@ sha2 = "0.10"
 hex = "0.4"
 base64 = "0.22"
 rusqlite = { version = "0.31", features = ["bundled"] }
+# Windows OCR (feature 2) — WinRT OCR engine via the `windows` crate.
+windows = { version = "0.101", features = [
+  "Media_Ocr",
+  "Graphics_Imaging",
+  "Storage_Streams",
+  "Globalization",
+  "Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_Foundation",
+] }
+log = "0.4"
+# Windows screenshot (feature 1) — screen capture + region-selection overlay.
+xcap = "0.9.11"
+image = { version = "0.25", features = ["png"] }
+tauri-plugin-global-shortcut = "2.4.1"
+chrono = "0.4"
+# Clipboard image read (feature 2): the webview's navigator.clipboard.read()
+# does not expose images copied from external Windows apps, so the 公告发布页
+#「图片转文本」 button reads the system clipboard via this native plugin.
+tauri-plugin-clipboard-manager = "2"
 
 [profile.release]
 panic = "abort"

@@ -8,12 +8,22 @@ use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle, Emitter, Manager, WindowEvent};
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 use tauri_plugin_log::{
     log::{self, LevelFilter},
     Builder as LogBuilder, RotationStrategy, Target, TargetKind,
 };
 
 mod sync_server;
+
+// Feature 1: global-hotkey region screenshot. Screen capture + selection maths +
+// per-monitor overlay windows. Windows-only (xcap / WinRT cursor).
+#[cfg(windows)]
+mod capture;
+#[cfg(windows)]
+mod overlay;
+#[cfg(windows)]
+mod selection;
 
 /* ── constants ─────────────────────────────────────────────── */
 const FLASH_INTERVAL_MS: u64 = 600;
@@ -411,6 +421,57 @@ fn set_sync_pubkey(pubkey: String) -> Result<String, String> {
     Ok("ok".to_string())
 }
 
+#[cfg(windows)]
+mod ocr;
+
+/// OCR command: recognize text from a base64-encoded image (clipboard path).
+/// Blocks on WinRT calls, so it runs on `spawn_blocking`. Errors are logged
+/// here; the frontend logs the returned message too (never swallows).
+#[cfg(windows)]
+#[tauri::command]
+async fn ocr_from_png_b64(
+    b64: String,
+    lang: Option<String>,
+) -> Result<ocr::types::OcrOutcome, String> {
+    let result = tauri::async_runtime::spawn_blocking(move || ocr::recognize_png_b64(&b64, lang))
+        .await
+        .unwrap_or_else(|error| Err(format!("识别失败：{error}")));
+    if let Err(error) = &result {
+        log::error!("[ocr_from_png_b64] {}", error);
+    }
+    result
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+async fn ocr_from_png_b64(_b64: String, _lang: Option<String>) -> Result<(), String> {
+    Err("OCR 仅支持 Windows".to_string())
+}
+
+/* ── feature 1: global-hotkey region screenshot ─────────────── */
+
+/// Tried in order; the first one nobody else owns wins. The rest are ignored.
+const HOTKEY_CANDIDATES: [&str; 3] = ["Ctrl+Alt+O", "Ctrl+Alt+Q", "Ctrl+Alt+F9"];
+
+fn register_screenshot_hotkey(app: &AppHandle) {
+    for (index, candidate) in HOTKEY_CANDIDATES.iter().enumerate() {
+        if app.global_shortcut().register(*candidate).is_ok() {
+            if index > 0 {
+                log::warn!(
+                    "[Hotkey] {primary} 被占用，改用 {candidate}",
+                    primary = HOTKEY_CANDIDATES[0]
+                );
+            }
+            log::info!("[Hotkey] screenshot hotkey registered: {candidate}");
+            return;
+        }
+    }
+    log::error!(
+        "[Hotkey] 全局热键注册失败（{} 都被占用），热键截图不可用",
+        HOTKEY_CANDIDATES.join(" / ")
+    );
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -455,6 +516,15 @@ pub fn run() {
                     }
                 },
             ))?;
+
+            // Feature 1: global-hotkey region screenshot. Register the hotkey and
+            // stash the pre-drag screenshots state before any overlay window exists.
+            #[cfg(windows)]
+            {
+                app.manage(overlay::OverlayState(Mutex::new(None)));
+                register_screenshot_hotkey(app.handle());
+            }
+
             Ok(())
         })
         .plugin(
@@ -469,7 +539,28 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        // Feature 2: read the system clipboard image natively (the webview's
+        // navigator.clipboard.read() does not expose images copied from external
+        // Windows apps). Backs the 公告发布页「图片转文本」 button.
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
+        // Feature 1: global hotkey → region-selection overlay → save PNG.
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        #[cfg(windows)]
+                        {
+                            overlay::start(app);
+                        }
+                        #[cfg(not(windows))]
+                        {
+                            let _ = app;
+                        }
+                    }
+                })
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             start_message_flash,
             stop_message_flash,
@@ -480,7 +571,12 @@ pub fn run() {
             set_sync_pubkey,
             sync_server::sync_auth_response,
             sync_server::sync_verify_response,
-            sync_server::sync_device_response
+            sync_server::sync_device_response,
+            ocr_from_png_b64,
+            #[cfg(windows)]
+            overlay::overlay_selection,
+            #[cfg(windows)]
+            overlay::overlay_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

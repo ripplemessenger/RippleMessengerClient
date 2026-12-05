@@ -1,5 +1,5 @@
 import * as path from '@tauri-apps/api/path'
-import { mkdir, readFile, writeFile, stat } from '@tauri-apps/plugin-fs'
+import { mkdir, readFile, writeFile, stat, remove } from '@tauri-apps/plugin-fs'
 import * as rippleKeyPairs from 'ripple-keypairs'
 import { all, call, fork, put, select } from 'redux-saga/effects'
 
@@ -797,6 +797,16 @@ export function* BulletinFileAdd({ payload }: { payload: PayloadOf<typeof Bullet
       } else {
         yield call(() => saveLocalFile(hash, content))
         yield call(() => dbAPI.localFileSaved(hash, chunk_length, Date.now()))
+      }
+
+      // Paste-staging cleanup: staging files are only safe to delete once the
+      // attachment is hashed and persisted. User-selected originals are untouched.
+      if (payload.paste_staging) {
+        try {
+          yield call(() => remove(file_path))
+        } catch (e) {
+          Logger.error('[BulletinFileAdd] failed to remove staging file', file_path, getErrorMessage(e))
+        }
       }
 
       const new_file = {

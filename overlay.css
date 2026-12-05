@@ -1,0 +1,55 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  cursor: crosshair;
+  user-select: none;
+  background: transparent;
+}
+
+#mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+/* The frame dims everything outside itself with a huge spread shadow, leaving the
+   selected area showing the (pre-captured) screen underneath. */
+#frame {
+  position: absolute;
+  border: 1px solid #4a9eff;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+}
+
+#size {
+  position: absolute;
+  left: 0;
+  top: -22px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font:
+    12px/1.4 'Microsoft YaHei',
+    'Segoe UI',
+    sans-serif;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+}
+
+#tip {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font:
+    13px/1.4 'Microsoft YaHei',
+    'Segoe UI',
+    sans-serif;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}

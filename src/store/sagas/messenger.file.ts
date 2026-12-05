@@ -559,6 +559,16 @@ export function* SendFile({ payload }: { payload: PayloadOf<typeof SendFileActio
       yield call(() => dbAPI.localFileSaved(hash, chunk_length, Date.now()))
     }
 
+    // Paste-staging cleanup: only delete the staging file once the attachment
+    // is hashed and persisted. User-selected originals are never deleted.
+    if (payload.paste_staging) {
+      try {
+        yield call(() => remove(file_path))
+      } catch (e) {
+        Logger.error('[SendFile] failed to remove staging file', file_path, getErrorMessage(e))
+      }
+    }
+
     if (CurrentSession.type === SessionType.Private) {
       const ehash = PrivateFileEHash(self_address, CurrentSession.remote, hash)
       const private_chat_file = yield call(() => dbAPI.getPrivateFileByEHash(ehash))
