@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useDispatch } from 'react-redux'
 import { useTranslation } from 'react-i18next'
 import { invoke } from '@tauri-apps/api/core'
@@ -27,6 +27,7 @@ const STORAGE_KEY_START_MINIMIZED = 'startMinimized'
 const STORAGE_KEY_AUTO_DOWNLOAD_FOLLOW = 'autoDownloadFollowFiles'
 const STORAGE_KEY_AUTO_DOWNLOAD_PRIVATE = 'autoDownloadPrivateFiles'
 const STORAGE_KEY_AUTO_DOWNLOAD_GROUP = 'autoDownloadGroupFiles'
+const STORAGE_KEY_SCREENSHOT_HOTKEY = 'screenshotHotkey'
 
 const THEME_OPTIONS: { value: string; key: string; icon: string }[] = [
   { value: 'light', key: 'setting.light', icon: '☀️' },
@@ -43,6 +44,23 @@ const SOUND_OPTIONS: { value: string; key?: string; label?: string; icon: string
   { value: 'ding', label: 'Ding', icon: '🔔' },
   { value: 'blip', label: 'Blip', icon: '👾' }
 ]
+
+// Map a physical KeyboardEvent.code to the key name Tauri's global-shortcut parser accepts
+const codeToHotkeyKey = (code: string): string | null => {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3)
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5)
+  if (/^Numpad[0-9]$/.test(code)) return code
+  if (/^Numpad(Enter|Add|Subtract|Multiply|Divide|Decimal|Equal)$/.test(code)) return code
+  if (/^F([0-9]|1[0-9]|2[0-4])$/.test(code)) return code
+  const NAMED = new Set([
+    'Backquote', 'Backslash', 'BracketLeft', 'BracketRight', 'Comma', 'Minus', 'Period',
+    'Quote', 'Semicolon', 'Slash', 'Equal', 'Space', 'Tab', 'Enter', 'Escape',
+    'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown',
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+    'CapsLock', 'ScrollLock', 'NumLock', 'Pause', 'PrintScreen'
+  ])
+  return NAMED.has(code) ? code : null
+}
 
 export default function TabGeneral() {
   const { t } = useTranslation()
@@ -75,6 +93,70 @@ export default function TabGeneral() {
   const [autoDownloadGroup, setAutoDownloadGroup] = useState(() =>
     getSettingBool(STORAGE_KEY_AUTO_DOWNLOAD_GROUP, true)
   )
+
+  // Screenshot hotkey — defaults to first candidate
+  const [screenshotHotkey, setScreenshotHotkey] = useState(() =>
+    getSettingString(STORAGE_KEY_SCREENSHOT_HOTKEY, 'Ctrl+Alt+O')
+  )
+  const [activeHotkey, setActiveHotkey] = useState<string | null>(null)
+  const [hotkeyError, setHotkeyError] = useState<string | null>(null)
+  const [recordingHotkey, setRecordingHotkey] = useState(false)
+
+  const handleHotkeyChange = async (value: string) => {
+    setScreenshotHotkey(value)
+    setHotkeyError(null)
+    try {
+      await invoke('set_screenshot_hotkey', { hotkey: value })
+      setActiveHotkey(value)
+    } catch (e) {
+      setHotkeyError(String(e))
+    }
+  }
+
+  // One-shot keydown capture, attached directly on button click.
+  const recordingCleanupRef = useRef<(() => void) | null>(null)
+
+  const startHotkeyRecording = () => {
+    if (recordingCleanupRef.current) return
+    setHotkeyError(null)
+    setRecordingHotkey(true)
+    const teardown = () => {
+      window.removeEventListener('keydown', handler, true)
+      setRecordingHotkey(false)
+      recordingCleanupRef.current = null
+    }
+    const handler = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      // Escape (no modifiers) cancels recording
+      if (e.code === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+        teardown()
+        return
+      }
+      const parts: string[] = []
+      if (e.ctrlKey) parts.push('Ctrl')
+      if (e.altKey) parts.push('Alt')
+      if (e.shiftKey) parts.push('Shift')
+      if (e.metaKey) parts.push('Cmd')
+      const key = codeToHotkeyKey(e.code)
+      if (!key) return // modifier-only or unmappable key: keep waiting
+      parts.push(key)
+      if (parts.length < 2) return // no modifier required by design (at least modifier + key)
+      teardown()
+      void handleHotkeyChange(parts.join('+'))
+    }
+    recordingCleanupRef.current = teardown
+    window.addEventListener('keydown', handler, true)
+  }
+
+  useEffect(() => () => recordingCleanupRef.current?.(), [])
+
+  // Fetch the currently active hotkey from the backend
+  useEffect(() => {
+    invoke<string | null>('get_screenshot_hotkey')
+      .then((hk) => setActiveHotkey(hk))
+      .catch(() => {})
+  }, [])
 
   // Persist close-to-tray preference
   useEffect(() => {
@@ -110,6 +192,11 @@ export default function TabGeneral() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_AUTO_DOWNLOAD_GROUP, String(autoDownloadGroup))
   }, [autoDownloadGroup])
+
+  // Persist screenshot hotkey preference
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY_SCREENSHOT_HOTKEY, screenshotHotkey)
+  }, [screenshotHotkey])
 
   const handleThemeChange = (value: string) => {
     setTheme(value)
@@ -308,7 +395,7 @@ export default function TabGeneral() {
         </div>
 
         {/* Auto-download Group Chat Files */}
-        <div className="flex items-center justify-between gap-4 py-2">
+        <div className="flex items-center justify-between gap-4 py-2 border-b border-primary/10 dark:border-primary/20 last:border-b-0">
           <div className="flex flex-col">
             <span className="text-text-primary dark:text-dark-text-primary font-medium">
               {t('setting.auto_download_group_files')}
@@ -322,6 +409,37 @@ export default function TabGeneral() {
             onClick={() => setAutoDownloadGroup((v) => !v)}
             ariaLabel={t('setting.auto_download_group_files')}
           />
+        </div>
+
+        {/* Screenshot Hotkey */}
+        <div className="flex items-center justify-between gap-4 py-2">
+          <div className="flex flex-col">
+            <span className="text-text-primary dark:text-dark-text-primary font-medium">
+              {t('setting.screenshot_hotkey')}
+            </span>
+            <span className="text-sm text-text-secondary dark:text-dark-text-secondary">
+              {hotkeyError ? (
+                <span className="text-status-error">{hotkeyError}</span>
+              ) : activeHotkey ? (
+                t('setting.screenshot_hotkey_active', { hotkey: activeHotkey })
+              ) : (
+                t('setting.screenshot_hotkey_desc')
+              )}
+            </span>
+          </div>
+          <div className="flex gap-2 items-center">
+            <button
+              type="button"
+              onClick={startHotkeyRecording}
+              className={`px-4 py-1.5 rounded-lg border font-mono text-xs transition-all ${
+                recordingHotkey
+                  ? 'border-primary dark:border-dark-primary bg-primary/15 dark:bg-dark-primary/15 text-text-primary dark:text-dark-text-primary animate-pulse'
+                  : 'border-primary/20 dark:border-primary/30 hover:border-primary/40 dark:hover:border-primary/50 text-text-secondary dark:text-dark-text-secondary'
+              }`}
+            >
+              {recordingHotkey ? t('setting.hotkey_recording') : t('setting.screenshot_hotkey_change')}
+            </button>
+          </div>
         </div>
       </div>
 

@@ -230,5 +230,3 @@ pub fn overlay_selection(
 pub fn overlay_cancel(app: AppHandle) {
     std::thread::spawn(move || cancel(&app));
 }
-
-

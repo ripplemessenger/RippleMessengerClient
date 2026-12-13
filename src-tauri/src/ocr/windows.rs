@@ -33,7 +33,6 @@ fn installed_language_tags() -> Vec<String> {
     .unwrap_or_default()
 }
 
-
 /// Chinese first when available, because the Chinese engine also reads Latin text while
 /// the reverse is not true.
 fn preferred_tag() -> Option<String> {

@@ -453,7 +453,39 @@ async fn ocr_from_png_b64(_b64: String, _lang: Option<String>) -> Result<(), Str
 /// Tried in order; the first one nobody else owns wins. The rest are ignored.
 const HOTKEY_CANDIDATES: [&str; 3] = ["Ctrl+Alt+O", "Ctrl+Alt+Q", "Ctrl+Alt+F9"];
 
+/// Track which hotkey is currently registered (for re-registration on change).
+static ACTIVE_HOTKEY: Mutex<Option<String>> = Mutex::new(None);
+
+/// Read the persisted screenshot hotkey from disk.
+fn read_screenshot_hotkey(app: &AppHandle) -> Option<String> {
+    let config_dir = app.path().app_config_dir().ok()?;
+    let path = config_dir.join("screenshot_hotkey.txt");
+    fs::read_to_string(&path)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// Write the screenshot hotkey to disk.
+fn write_screenshot_hotkey(app: &AppHandle, hotkey: &str) {
+    if let Ok(config_dir) = app.path().app_config_dir() {
+        let path = config_dir.join("screenshot_hotkey.txt");
+        let _ = fs::write(&path, hotkey);
+    }
+}
+
 fn register_screenshot_hotkey(app: &AppHandle) {
+    // First try the persisted hotkey (if any)
+    if let Some(persisted) = read_screenshot_hotkey(app) {
+        if app.global_shortcut().register(persisted.as_str()).is_ok() {
+            log::info!("[Hotkey] screenshot hotkey registered (persisted): {persisted}");
+            *ACTIVE_HOTKEY.lock().unwrap() = Some(persisted);
+            return;
+        }
+        log::warn!("[Hotkey] persisted hotkey {persisted} 被占用，尝试候选列表");
+    }
+
+    // Fall back to the hardcoded candidates
     for (index, candidate) in HOTKEY_CANDIDATES.iter().enumerate() {
         if app.global_shortcut().register(*candidate).is_ok() {
             if index > 0 {
@@ -463,6 +495,7 @@ fn register_screenshot_hotkey(app: &AppHandle) {
                 );
             }
             log::info!("[Hotkey] screenshot hotkey registered: {candidate}");
+            *ACTIVE_HOTKEY.lock().unwrap() = Some(candidate.to_string());
             return;
         }
     }
@@ -470,6 +503,33 @@ fn register_screenshot_hotkey(app: &AppHandle) {
         "[Hotkey] 全局热键注册失败（{} 都被占用），热键截图不可用",
         HOTKEY_CANDIDATES.join(" / ")
     );
+}
+
+/// Change the screenshot hotkey from the frontend.
+/// Unregisters the current hotkey, registers the new one, and persists it.
+#[tauri::command]
+fn set_screenshot_hotkey(app: AppHandle, hotkey: String) -> Result<bool, String> {
+    // Unregister the current hotkey
+    if let Some(current) = ACTIVE_HOTKEY.lock().unwrap().take() {
+        let _ = app.global_shortcut().unregister(current.as_str());
+    }
+
+    // Register the new hotkey
+    if app.global_shortcut().register(hotkey.as_str()).is_ok() {
+        *ACTIVE_HOTKEY.lock().unwrap() = Some(hotkey.clone());
+        write_screenshot_hotkey(&app, &hotkey);
+        log::info!("[Hotkey] screenshot hotkey changed to: {hotkey}");
+        Ok(true)
+    } else {
+        log::error!("[Hotkey] 无法注册热键 {hotkey}（被占用）");
+        Err(format!("热键 {hotkey} 被其他应用占用"))
+    }
+}
+
+/// Get the currently registered screenshot hotkey.
+#[tauri::command]
+fn get_screenshot_hotkey() -> Option<String> {
+    ACTIVE_HOTKEY.lock().unwrap().clone()
 }
 
 pub fn run() {
@@ -567,6 +627,8 @@ pub fn run() {
             get_flashing_sessions,
             set_close_to_tray,
             set_start_minimized,
+            set_screenshot_hotkey,
+            get_screenshot_hotkey,
             start_sync_server,
             set_sync_pubkey,
             sync_server::sync_auth_response,
