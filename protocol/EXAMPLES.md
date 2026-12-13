@@ -1,13 +1,13 @@
-# 协议共享包迁移示例
+# Protocol Shared Package Migration Examples
 
-本文档提供具体的代码迁移示例，展示如何将现有代码迁移到 `@ripplemessenger/protocol`。
+This document provides concrete code migration examples, showing how to migrate existing code onto `@ripplemessenger/protocol`.
 
-> **状态**：包内 Schema 已完整（36 个导出，与 Server 逐字节一致，`npm test` 全绿），
-> 本文档的示例可以直接照做。迁移顺序与时间表见 `MIGRATION.md`。
+> **Status**: the package's schemas are complete (36 exports, byte-identical to the Server, `npm test` all green),
+> so the examples in this document can be followed as-is. See `MIGRATION.md` for the migration order and timeline.
 
-## 示例 1: Server 消息校验
+## Example 1: Server message validation
 
-### 迁移前（Server/main.js）
+### Before (Server/main.js)
 
 ```javascript
 import { ActionCode, ObjectType, MessageCode } from './msg_const.js';
@@ -36,7 +36,7 @@ async function checkMessage(ws, message, isFromNode = false) {
 }
 ```
 
-### 迁移后
+### After
 
 ```javascript
 import { ActionCode, ObjectType, MessageCode, validateMessage } from '@ripplemessenger/protocol';
@@ -76,17 +76,17 @@ async function checkMessage(ws, message, isFromNode = false) {
 }
 ```
 
-### 关键变化
+### Key changes
 
-1. 导入从本地文件改为协议包
-2. `MsgValidate(message)` 改为 `JSON.parse() + validateMessage()`
-3. 显式处理 JSON 解析失败
+1. Imports move from local files to the protocol package
+2. `MsgValidate(message)` becomes `JSON.parse() + validateMessage()`
+3. JSON parse failures are handled explicitly
 
 ---
 
-## 示例 2: Client WebSocket 消息处理
+## Example 2: Client WebSocket message handling
 
-### 迁移前（Client/src/store/sagas/messenger.ws.js）
+### Before (Client/src/store/sagas/messenger.ws.js)
 
 ```javascript
 import { ActionCode, ObjectType, MessageCode } from '../../lib/MessengerConst';
@@ -117,7 +117,7 @@ function* handleWebSocketMessage(message) {
 }
 ```
 
-### 迁移后
+### After
 
 ```javascript
 import { ActionCode, ObjectType, MessageCode, validateObject } from '@ripplemessenger/protocol';
@@ -144,21 +144,22 @@ function* handleWebSocketMessage(message) {
 }
 ```
 
-### 关键变化
+### Key changes
 
-1. 导入统一到协议包
-2. 多个 `check*Schema()` 函数合并为一个 `validateObject()`
-3. 校验逻辑集中到一处，不再有 27 个 `chk*` 包装函数
+1. Imports unified onto the protocol package
+2. Multiple `check*Schema()` functions collapse into a single `validateObject()`
+3. Validation logic is centralized in one place — no more 27 `chk*` wrapper functions
 
-> **注意**：Server 侧入口应继续用 `MsgValidate`（返回解析后的对象），因为现有代码
-> 依赖它的返回值；`validateObject()` 返回布尔值，适合新写的判断分支。
-> 两者语义差异见 `README.md` 的 "Semantics note"。
+> **Note**: the Server-side entry point should keep using `MsgValidate` (which returns the parsed object),
+> because existing code depends on its return value; `validateObject()` returns a boolean and suits
+> newly written conditional branches.
+> See the "Semantics note" in `README.md` for the difference between the two.
 
 ---
 
-## 示例 3: 消息生成器
+## Example 3: Message generator
 
-### 迁移前（Client/src/lib/MessageGenerator.js）
+### Before (Client/src/lib/MessageGenerator.js)
 
 ```javascript
 import { ActionCode, Epoch } from './MessengerConst';
@@ -175,14 +176,14 @@ export function genDeclare(publicKey, privateKey, url) {
     message.URL = url;
   }
   
-  const hash = /* 计算签名 */;
+  const hash = /* compute signature */;
   message.Signature = rippleKeyPairs.sign(hash, privateKey);
   
   return JSON.stringify(message);
 }
 ```
 
-### 迁移后
+### After
 
 ```javascript
 import { ActionCode, Epoch } from '@ripplemessenger/protocol';
@@ -199,23 +200,23 @@ export function genDeclare(publicKey, privateKey, url) {
     message.URL = url;
   }
   
-  const hash = /* 计算签名 */;
+  const hash = /* compute signature */;
   message.Signature = rippleKeyPairs.sign(hash, privateKey);
   
   return JSON.stringify(message);
 }
 ```
 
-### 关键变化
+### Key changes
 
-1. 只改导入路径，函数逻辑不变
-2. 保持与现有代码的兼容性
+1. Only the import path changes; the function logic is untouched
+2. Stays compatible with existing code
 
 ---
 
-## 示例 4: 错误消息显示
+## Example 4: Error message display
 
-### 迁移前（Client/src/store/slices/CommonSlice.js）
+### Before (Client/src/store/slices/CommonSlice.js)
 
 ```javascript
 import { MessageCode } from '../../lib/MessengerConst';
@@ -228,31 +229,31 @@ const ErrorMessages = {
 
 export function showError(code) {
   const message = ErrorMessages[code] || 'Unknown error';
-  // 显示错误消息
+  // display the error message
 }
 ```
 
-### 迁移后
+### After
 
 ```javascript
 import { MessageCode, ErrorMessageMap } from '@ripplemessenger/protocol';
 
 export function showError(code) {
   const message = ErrorMessageMap[code] || 'Unknown error';
-  // 显示错误消息
+  // display the error message
 }
 ```
 
-### 关键变化
+### Key changes
 
-1. 使用协议包提供的 `ErrorMessageMap`
-2. 删除本地的错误消息映射
+1. Uses the `ErrorMessageMap` provided by the protocol package
+2. Removes the local error-message map
 
 ---
 
-## 示例 5: App 消息校验（React Native）
+## Example 5: App message validation (React Native)
 
-### 迁移前（App/src/store/sagas/messenger.ws.js）
+### Before (App/src/store/sagas/messenger.ws.js)
 
 ```javascript
 import { ActionCode, ObjectType } from '../../lib/MessengerConst';
@@ -264,12 +265,12 @@ function* handleGroupMessage(json) {
     return;
   }
   
-  // 处理群消息
+  // handle the group message
   yield call(cacheGroupMessage, json);
 }
 ```
 
-### 迁移后
+### After
 
 ```javascript
 import { ActionCode, ObjectType, validateObject } from '@ripplemessenger/protocol';
@@ -280,21 +281,21 @@ function* handleGroupMessage(json) {
     return;
   }
   
-  // 处理群消息
+  // handle the group message
   yield call(cacheGroupMessage, json);
 }
 ```
 
-### 关键变化
+### Key changes
 
-1. 统一校验函数接口
-2. 与 Client 保持一致
+1. Unified validation function interface
+2. Consistent with the Client
 
 ---
 
-## 示例 6: 批量迁移脚本
+## Example 6: Batch migration script
 
-为了加速迁移，可以使用脚本批量替换导入语句：
+To speed up the migration, you can use a script to replace import statements in bulk:
 
 ### replace-imports.js
 
@@ -303,14 +304,14 @@ const fs = require('fs');
 const path = require('path');
 const glob = require('glob');
 
-// 查找所有需要迁移的文件
+// find all files that need migrating
 const files = glob.sync('src/**/*.js');
 
 files.forEach(file => {
   let content = fs.readFileSync(file, 'utf8');
   let modified = false;
   
-  // 替换常量导入
+  // replace constant imports
   if (content.includes("from '../../lib/MessengerConst'") ||
       content.includes("from '../lib/MessengerConst'")) {
     content = content.replace(
@@ -324,7 +325,7 @@ files.forEach(file => {
     modified = true;
   }
   
-  // 替换 Schema 校验函数
+  // replace schema validation functions
   if (content.includes('checkBulletinSchema')) {
     content = content.replace(/checkBulletinSchema/g, 'validateObject');
     content = content.replace(
@@ -341,136 +342,136 @@ files.forEach(file => {
 });
 ```
 
-### 使用方法
+### Usage
 
 ```bash
-# 在 Client 或 App 目录下运行
+# run inside the Client or App directory
 node scripts/replace-imports.js
 ```
 
 ---
 
-## 迁移检查清单
+## Migration checklist
 
-完成迁移后，使用以下清单验证：
+After completing the migration, verify with the following checklist:
 
-### 1. 导入检查
+### 1. Import check
 
 ```bash
-# 检查是否还有旧导入
+# check whether any old imports remain
 grep -r "from '.*MessengerConst'" src/
 grep -r "from '.*MessageSchema'" src/
 grep -r "from './msg_const'" .
 grep -r "from './msg_schema'" .
 
-# 应该返回空结果
+# should return empty results
 ```
 
-### 2. 构建检查
+### 2. Build check
 
 ```bash
 # Server
 cd RippleMessengerServer
 node main.js
-# 应该正常启动，无导入错误
+# should start normally, with no import errors
 
 # Client
 cd RippleMessengerClient
 npm run build
-# 应该构建成功
+# should build successfully
 
 # App
 cd RippleMessengerApp
 npm run android
-# 应该正常运行
+# should run normally
 ```
 
-### 3. 功能检查
+### 3. Functional check
 
-测试以下场景：
+Test the following scenarios:
 
-- [ ] Declare 消息（连接服务器）
-- [ ] 发送/接收公告
-- [ ] 发送/接收私聊
-- [ ] 发送/接收群聊
-- [ ] 文件上传/下载
-- [ ] 错误消息显示正确
+- [ ] Declare message (connecting to the server)
+- [ ] sending/receiving bulletins
+- [ ] sending/receiving private chat
+- [ ] sending/receiving group chat
+- [ ] file upload/download
+- [ ] error messages display correctly
 
-### 4. 性能检查
+### 4. Performance check
 
-- [ ] 消息校验性能无明显下降
-- [ ] WebSocket 消息处理正常
-- [ ] 无内存泄漏
+- [ ] no noticeable drop in message validation performance
+- [ ] WebSocket message handling works normally
+- [ ] no memory leaks
 
 ---
 
-## 回滚步骤
+## Rollback steps
 
-如果迁移出现问题，按以下步骤回滚：
+If the migration runs into problems, roll back with the following steps:
 
 ```bash
-# 1. 恢复旧文件
+# 1. restore the old files
 git checkout HEAD -- src/lib/MessengerConst.js
 git checkout HEAD -- src/lib/MessageSchema.js
 git checkout HEAD -- src/lib/MessageSchemaVerifier.js
 
-# 2. 恢复旧导入
+# 2. restore the old imports
 git checkout HEAD -- src/store/sagas/
 
-# 3. 卸载协议包
+# 3. uninstall the protocol package
 npm uninstall @ripplemessenger/protocol
 
-# 4. 重新安装依赖
+# 4. reinstall dependencies
 npm install
 
-# 5. 重新构建
+# 5. rebuild
 npm run build
 ```
 
 ---
 
-## 常见问题解决
+## Common problem resolution
 
-### Q1: 构建失败 - 找不到模块
+### Q1: build fails — module not found
 
-**错误信息：**
+**Error message:**
 ```
 Error: Cannot find module '@ripplemessenger/protocol'
 ```
 
-**解决方法：**
+**Resolution:**
 ```bash
-# 确认包已安装
+# confirm the package is installed
 npm list @ripplemessenger/protocol
 
-# 如果未安装，重新链接或安装
+# if it is not installed, re-link or install it
 npm link @ripplemessenger/protocol
-# 或
+# or
 npm install @ripplemessenger/protocol
 ```
 
-### Q2: 运行时错误 - 校验失败
+### Q2: runtime error — validation fails
 
-**错误信息：**
+**Error message:**
 ```
 [WS] Schema validation FAILED
 ```
 
-**解决方法：**
-1. 检查协议包的 Schema 是否完整
-2. 对比旧 Schema 和新 Schema
-3. 补充缺失的可选字段
+**Resolution:**
+1. check whether the protocol package's schemas are complete
+2. compare the old schemas against the new ones
+3. add any missing optional fields
 
-### Q3: TypeScript 类型错误
+### Q3: TypeScript type errors
 
-**错误信息：**
+**Error message:**
 ```
 Could not find a declaration file for module '@ripplemessenger/protocol'
 ```
 
-**解决方法：**
+**Resolution:**
 
-创建临时类型定义：
+create a temporary type declaration:
 
 ```typescript
 // types/protocol.d.ts
@@ -478,13 +479,13 @@ declare module '@ripplemessenger/protocol' {
   export const ActionCode: {
     Declare: number;
     AvatarRequest: number;
-    // ... 其他常量
+    // ... other constants
   };
   
   export const ObjectType: {
     Nothing: number;
     ECDH: number;
-    // ... 其他常量
+    // ... other constants
   };
   
   export function validateMessage(message: any): boolean;
@@ -495,4 +496,4 @@ declare module '@ripplemessenger/protocol' {
 
 ---
 
-最后更新：2024-11-12
+Last updated: 2024-11-12

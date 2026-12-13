@@ -1,65 +1,66 @@
-# 协议共享包迁移指南
+# Protocol Shared Package Migration Guide
 
-本文档说明如何将 Client、App、Server 从各自维护的协议定义迁移到统一的 `@ripplemessenger/protocol` 包。
+This document explains how to migrate the Client, App, and Server from their individually maintained protocol definitions onto the unified `@ripplemessenger/protocol` package.
 
-## 迁移状态（2026-11-13）
+## Migration status (2026-11-13)
 
-**✅ 三端迁移全部完成**，采用「薄 re-export shim」方案：
+**✅ Migration complete on all three ends**, using the "thin re-export shim" approach:
 
-| 项目 | 文件 | 状态 |
+| Project | File | Status |
 | --- | --- | --- |
-| Server | `msg_const.js` | ✅ re-export from `@ripplemessenger/protocol` |
-| Server | `msg_schema.js` | ✅ re-export from `@ripplemessenger/protocol/schema` |
-| Server | `msg_validator.js` | ✅ re-export `MsgValidate` from `@ripplemessenger/protocol/validator` |
-| Client | `src/lib/MessengerConst.js` | ✅ re-export from `@ripplemessenger/protocol` |
-| Client | `src/lib/MessageSchema.js` | ✅ re-export from `@ripplemessenger/protocol/schema` |
-| Client | `src/lib/MessageSchemaVerifier.js` | ✅ import schemas from `@ripplemessenger/protocol/schema` |
-| App | `src/lib/MessengerConst.js` | ✅ re-export from `@ripplemessenger/protocol` |
-| App | `src/lib/MessageSchema.js` | ✅ re-export from `@ripplemessenger/protocol/schema` |
-| App | `src/lib/MessageSchemaVerifier.js` | ✅ import schemas from `@ripplemessenger/protocol/schema` |
+| Server | `msg_const.js` | ✅ re-exports from `@ripplemessenger/protocol` |
+| Server | `msg_schema.js` | ✅ re-exports from `@ripplemessenger/protocol/schema` |
+| Server | `msg_validator.js` | ✅ re-exports `MsgValidate` from `@ripplemessenger/protocol/validator` |
+| Client | `src/lib/MessengerConst.js` | ✅ re-exports from `@ripplemessenger/protocol` |
+| Client | `src/lib/MessageSchema.js` | ✅ re-exports from `@ripplemessenger/protocol/schema` |
+| Client | `src/lib/MessageSchemaVerifier.js` | ✅ imports schemas from `@ripplemessenger/protocol/schema` |
+| App | `src/lib/MessengerConst.js` | ✅ re-exports from `@ripplemessenger/protocol` |
+| App | `src/lib/MessageSchema.js` | ✅ re-exports from `@ripplemessenger/protocol/schema` |
+| App | `src/lib/MessageSchemaVerifier.js` | ✅ imports schemas from `@ripplemessenger/protocol/schema` |
 
-**方案说明：** 旧文件保留为薄 re-export，所有调用方（`messenger.*.js`、`MessageGenerator.js` 等 20+ 文件）零改动。单一事实源是 `packages/protocol/`，修改协议只需改共享包。
+**Approach**: the old files are kept as thin re-exports, so every caller (`messenger.*.js`, `MessageGenerator.js`, and 20+ other files) needed zero changes. The single source of truth is `packages/protocol/` — changing the protocol only means changing the shared package.
 
-**依赖方式：** `file:../packages/protocol`（本地符号链接，开发期）
+**Dependency style**: `file:../packages/protocol` (local symbolic link, during development)
 
-**验证：**
-- `packages/protocol/scripts/schema-parity.mjs` — 43/43 通过
-- `packages/protocol/scripts/parity-test.mjs` — 100/100 通过
-- 三端 `node -e "import(...)"` 全部成功
+**Verification:**
+- `packages/protocol/scripts/schema-parity.mjs` — 43/43 passing
+- `packages/protocol/scripts/parity-test.mjs` — 100/100 passing
+- `node -e "import(...)"` on all three ends — all succeed
 
-## 迁移前的准备
+## Pre-migration preparation
 
-### 1. Schema 文件 —— ✅ 已完成
+### 1. Schema files — ✅ done
 
-`packages/protocol/src/schema.js` 已包含 **36 个 Schema 导出**，与 Server 的
-`msg_schema.js`（1049 行，最完整的那份）**逐字节一致**，不是"大致对齐"。
+`packages/protocol/src/schema.js` contains **36 schema exports**, **byte-identical** to the Server's
+`msg_schema.js` (1049 lines, the most complete copy) — not "roughly aligned".
 
-校验方式（随时可重跑）：
+How it's verified (can be re-run at any time):
 
 ```bash
 cd packages/protocol
-npm run test:schema      # 35 schema + 8 常量表深比较 → 43/43 通过
+npm run test:schema      # deep-compares 35 schemas + 8 constant tables → 43/43 passing
 ```
 
-调度表条目数：
+Dispatch table entry counts:
 
-| 表 | 条目数 |
+| Table | Entries |
 | --- | --- |
 | `ActionSchemas` | 14 |
 | `ObjectSchemas` | 14 |
 | `MessageObjectSchemas` | 3 |
 
-> 唯一"多出来"的导出是 `BulletinListItemSchema`。Server 把列表项形状内联在
-> `ReplyBulletinListSchema` / `TagBulletinListSchema` / `RandomBulletinListSchema` 里，
-> 共享包把它提成具名导出以便复用。**不是新语义**，深比较已确认展开后完全相同。
+> The only "extra" export is `BulletinListItemSchema`. The Server inlines the list-item shape inside
+> `ReplyBulletinListSchema` / `TagBulletinListSchema` / `RandomBulletinListSchema`; the shared package
+> promotes it to a named export for reuse. **Not new semantics** — the deep comparison confirms it is
+> identical once expanded.
 
-**源文件位置（仅作参考，不要再从这些文件复制）：**
-- Server: `RippleMessengerServer/msg_schema.js` (1049 行)
-- Client: `RippleMessengerClient/src/lib/MessageSchema.js` (725 行)
+**Source file locations (for reference only — do not copy from these files again):**
+- Server: `RippleMessengerServer/msg_schema.js` (1049 lines)
+- Client: `RippleMessengerClient/src/lib/MessageSchema.js` (725 lines)
 
-### 2. 发布到 npm 或本地链接
+### 2. Publish to npm or link locally
 
-**方式 A：本地链接（开发期）**
+**Option A: local link (development)**
 ```bash
 cd packages/protocol
 npm link
@@ -74,88 +75,90 @@ cd ../RippleMessengerServer
 npm link @ripplemessenger/protocol
 ```
 
-**方式 B：发布到私有 npm（生产）**
+**Option B: publish to a private npm (production)**
 ```bash
 cd packages/protocol
 npm publish --access private
 ```
 
-## 迁移步骤（实际执行记录）
+## Migration steps (actual execution record)
 
-> 原计划是「替换所有 import + 删旧文件」的 6 周方案。实际执行时改用更安全的「薄 re-export shim」方案：旧文件变成 re-export，所有调用方零改动。以下记录实际做法。
+> The original plan was a 6-week "replace all imports + delete old files" approach. During actual execution
+> we switched to the safer "thin re-export shim" approach: the old files became re-exports, and every caller
+> needed zero changes. The following records what was actually done.
 
-### 共享包补充
+### Shared package additions
 
-- `ControlActionCode`（8xx 控制平面）加入 `constants.js` + `index.js` + `types/constants.d.ts`，作为 Client/App 的单一事实源
+- `ControlActionCode` (8xx control plane) added to `constants.js` + `index.js` + `types/constants.d.ts`, as the single source of truth for the Client/App
 
-### Server 迁移
+### Server migration
 
-**1. 安装依赖**（`package.json` 加 `@ripplemessenger/protocol`）
+**1. Install the dependency** (add `@ripplemessenger/protocol` to `package.json`)
 
-**2. 转换三个文件为 re-export：**
+**2. Convert the three files to re-exports:**
 - `msg_const.js` → `export { ... } from "@ripplemessenger/protocol"`
 - `msg_schema.js` → `export { ... } from "@ripplemessenger/protocol/schema"`
 - `msg_validator.js` → `export { MsgValidate } from "@ripplemessenger/protocol/validator"`
 
-**3. 验证：** `main.js` 的 `import { MsgValidate } from "./msg_validator.js"` 无需改动，直接工作
+**3. Verify:** `import { MsgValidate } from "./msg_validator.js"` in `main.js` needed no change and works as-is
 
-### Client 迁移
+### Client migration
 
-**1. 安装依赖**（`package.json` 加 `"@ripplemessenger/protocol": "file:../packages/protocol"`）
+**1. Install the dependency** (add `"@ripplemessenger/protocol": "file:../packages/protocol"` to `package.json`)
 
-**2. 转换三个文件：**
+**2. Convert the three files:**
 - `MessengerConst.js` → `export { ... } from '@ripplemessenger/protocol'`
 - `MessageSchema.js` → `export { ... } from '@ripplemessenger/protocol/schema'`
-- `MessageSchemaVerifier.js` → 把 `import { ... } from './MessageSchema'` 改成 `import { ... } from '@ripplemessenger/protocol/schema'`（`check*Schema` 函数保留不变）
+- `MessageSchemaVerifier.js` → change `import { ... } from './MessageSchema'` to `import { ... } from '@ripplemessenger/protocol/schema'` (the `check*Schema` functions are kept unchanged)
 
-**3. 验证：** 20+ 调用方（`messenger.*.js`、`MessageGenerator.js` 等）无需改动
+**3. Verify:** 20+ callers (`messenger.*.js`, `MessageGenerator.js`, etc.) needed no changes
 
-### App 迁移
+### App migration
 
-与 Client 完全相同，文件路径不同。
+Identical to the Client, with different file paths.
 
-## 迁移验证
+## Migration verification
 
-### 1. 构建测试
+### 1. Build test
 
 **Server:**
 ```bash
 cd RippleMessengerServer
 node main.js
-# 检查启动日志，确认没有导入错误
+# check the startup log, confirm there are no import errors
 ```
 
 **Client:**
 ```bash
 cd RippleMessengerClient
 npm run build
-# 检查构建输出，确认没有错误
+# check the build output, confirm there are no errors
 ```
 
 **App:**
 ```bash
 cd RippleMessengerApp
-npm run android  # 或 npm run ios
-# 检查构建和运行时日志
+npm run android  # or npm run ios
+# check the build and runtime logs
 ```
 
-### 2. 功能测试
+### 2. Functional test
 
-**测试场景：**
-1. 连接服务器（Declare 消息）
-2. 发送/接收公告（Bulletin 消息）
-3. 发送/接收私聊（PrivateMessage 消息）
-4. 发送/接收群聊（GroupMessage 消息）
-5. 文件传输（FileRequest 消息）
+**Test scenarios:**
+1. connect to the server (Declare message)
+2. send/receive bulletins (Bulletin messages)
+3. send/receive private chat (PrivateMessage messages)
+4. send/receive group chat (GroupMessage messages)
+5. file transfer (FileRequest messages)
 
-**验证点：**
-- 消息校验通过
-- ActionCode / ObjectType 正确识别
-- 错误消息正确显示（ErrorMessageMap）
+**Verification points:**
+- message validation passes
+- ActionCode / ObjectType are recognized correctly
+- error messages display correctly (ErrorMessageMap)
 
-### 3. 回归测试
+### 3. Regression test
 
-运行现有的测试套件（如果有）：
+Run the existing test suites (if any):
 ```bash
 # Server
 npm test
@@ -167,132 +170,132 @@ npm test
 npm test
 ```
 
-## 常见问题
+## Common problems
 
-### Q1: 导入路径错误
+### Q1: wrong import path
 
-**问题：** `Cannot find module '@ripplemessenger/protocol'`
+**Problem:** `Cannot find module '@ripplemessenger/protocol'`
 
-**解决：**
+**Resolution:**
 ```bash
-# 检查 node_modules
+# check node_modules
 ls node_modules/@ripplemessenger/protocol
 
-# 重新链接
+# re-link
 npm link @ripplemessenger/protocol
 
-# 或重新安装
+# or reinstall
 npm install @ripplemessenger/protocol
 ```
 
-### Q2: 常量值不匹配
+### Q2: constant value mismatch
 
-**问题：** 旧代码中的常量值与协议包不一致
+**Problem:** a constant value in the old code does not match the protocol package
 
-**解决：**
-检查协议包的常量定义是否完整。对比：
+**Resolution:**
+check whether the protocol package's constant definitions are complete. Compare:
 - `packages/protocol/src/constants.js`
 - `RippleMessengerServer/msg_const.js`
 - `RippleMessengerClient/src/lib/MessengerConst.js`
 
-确保所有常量都已迁移。
+Make sure all constants have been migrated.
 
-### Q3: 校验失败但旧代码通过
+### Q3: validation fails but the old code passed
 
-**问题：** 使用协议包校验后，某些消息校验失败
+**Problem:** after validating with the protocol package, some messages fail validation
 
-**解决：**
-1. 检查 Schema 定义是否完整（可能缺少某些可选字段）
-2. 对比 `msg_schema.js` 和 `protocol/src/schema.js`
-3. 补充缺失的 Schema
+**Resolution:**
+1. check whether the schema definitions are complete (some optional fields may be missing)
+2. compare `msg_schema.js` against `protocol/src/schema.js`
+3. add the missing schemas
 
-### Q4: TypeScript 类型错误
+### Q4: TypeScript type errors
 
-**问题：** TypeScript 项目中缺少类型定义
+**Problem:** a TypeScript project is missing type definitions
 
-**解决：**
-~~为协议包添加 `.d.ts` 文件~~ —— ✅ 已完成（`types/`，`tsc --strict` 零错误，`scripts/types-parity.mjs` 62/62 通过）
+**Resolution:**
+~~add `.d.ts` files to the protocol package~~ — ✅ done (`types/`, `tsc --strict` zero errors, `scripts/types-parity.mjs` 62/62 passing)
 
-临时方案：
+Temporary workaround:
 ```typescript
 // types/protocol.d.ts
 declare module '@ripplemessenger/protocol' {
   export const ActionCode: any;
   export const ObjectType: any;
-  // ... 其他导出
+  // ... other exports
 }
 ```
 
-## 迁移时间表
+## Migration timeline
 
-**建议顺序：**
+**Suggested order:**
 
-1. **Week 1: 准备阶段**
-   - 补齐 Schema 文件（约 40 个）
-   - 本地测试协议包完整性
-   - 创建单元测试
+1. **Week 1: preparation**
+   - complete the schema files (~40)
+   - test the protocol package's completeness locally
+   - create unit tests
 
-2. **Week 2: Server 迁移**
-   - 迁移 Server 代码
-   - 功能测试
-   - 部署到测试环境
+2. **Week 2: Server migration**
+   - migrate the Server code
+   - functional testing
+   - deploy to the test environment
 
-3. **Week 3: Client 迁移**
-   - 迁移 Client 代码
-   - 功能测试
-   - 构建测试版本
+3. **Week 3: Client migration**
+   - migrate the Client code
+   - functional testing
+   - build a test version
 
-4. **Week 4: App 迁移**
-   - 迁移 App 代码
-   - 功能测试
-   - 构建测试版本
+4. **Week 4: App migration**
+   - migrate the App code
+   - functional testing
+   - build a test version
 
-5. **Week 5: 集成测试**
-   - 三端联调
-   - 回归测试
-   - 性能测试
+5. **Week 5: integration testing**
+   - joint debugging across all three ends
+   - regression testing
+   - performance testing
 
-6. **Week 6: 发布**
-   - 删除旧代码
-   - 更新文档
-   - 正式发布
+6. **Week 6: release**
+   - delete the old code
+   - update the documentation
+   - official release
 
-## 回滚方案
+## Rollback plan
 
-如果迁移过程中遇到阻塞问题，可以临时回滚：
+If a blocking problem is hit during the migration, you can roll back temporarily:
 
-**1. 恢复旧文件**
+**1. Restore the old files**
 ```bash
 git checkout main -- RippleMessengerServer/msg_const.js
 git checkout main -- RippleMessengerServer/msg_schema.js
-# 对 Client 和 App 做同样操作
+# do the same for the Client and the App
 ```
 
-**2. 恢复旧导入**
+**2. Restore the old imports**
 ```bash
 git checkout main -- src/store/sagas/
 ```
 
-**3. 重新安装依赖**
+**3. Reinstall dependencies**
 ```bash
 npm install
 ```
 
-## 后续维护
+## Ongoing maintenance
 
-迁移完成后，协议定义的维护流程：
+After the migration is complete, the maintenance workflow for the protocol definitions:
 
-**修改协议时：**
-1. 只修改 `packages/protocol/src/constants.js` 或 `schema.js`
-2. 更新版本号（`package.json`）
-3. 发布新版本
-4. 各子项目更新依赖版本
+**When changing the protocol:**
+1. only modify `packages/protocol/src/constants.js` or `schema.js`
+2. bump the version number (`package.json`)
+3. publish the new version
+4. each sub-project updates its dependency version
 
-**版本管理：**
-- 补丁更新（Bug 修复）：0.1.0 → 0.1.1
-- 次要更新（新增 Schema）：0.1.0 → 0.2.0
-- 主要更新（Breaking change）：0.1.0 → 1.0.0
+**Version management:**
+- patch update (bug fix): 0.1.0 → 0.1.1
+- minor update (new schema added): 0.1.0 → 0.2.0
+- major update (breaking change): 0.1.0 → 1.0.0
 
 ---
 
-最后更新：2026-11-13（三端迁移完成，re-export shim 方案，parity 43/43 + 100/100 全绿）
+Last updated: 2026-11-13 (migration complete on all three ends, re-export shim approach, parity 43/43 + 100/100 all green)
